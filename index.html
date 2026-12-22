@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5f6f2"><title>Woche & Einkauf</title>
+<style>
+:root{--bg:#f5f6f2;--card:#fff;--ink:#202820;--muted:#758075;--green:#456b53;--pale:#e8efe7;--line:#e6e9e3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header{padding:26px 20px 14px;max-width:760px;margin:auto}h1{font-size:27px;margin:0 0 5px}header p{margin:0;color:var(--muted);font-size:14px}.tabs{display:flex;gap:7px;padding:8px 16px;max-width:760px;margin:auto;overflow:auto}.tabs button,.btn{border:0;border-radius:12px;padding:11px 14px;background:#e9ece6;color:var(--ink);font-weight:600;white-space:nowrap}.tabs button.active,.btn.primary{background:var(--green);color:white}main{max-width:760px;margin:auto;padding:8px 16px 40px}.panel{display:none}.panel.active{display:block}.card{background:var(--card);border:1px solid var(--line);border-radius:17px;padding:16px;margin:10px 0;box-shadow:0 2px 8px #1a2a1a08}.row{display:flex;gap:9px;align-items:center}.between{justify-content:space-between}.muted{color:var(--muted);font-size:13px}.field{width:100%;padding:12px;border:1px solid var(--line);border-radius:11px;background:white;font:inherit;margin:5px 0 11px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.recipe{font-weight:700}.tag{font-size:12px;background:var(--pale);color:var(--green);padding:4px 8px;border-radius:20px}.item{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.item:last-child{border:0}.item input[type=checkbox]{width:19px;height:19px;accent-color:var(--green)}.item.done .name{text-decoration:line-through;color:#9aa39a}.item .name{flex:1}.small{padding:7px 10px;border:0;border-radius:9px;background:#eef1eb}.danger{color:#a33}.day{font-weight:700;margin:14px 0 6px}.empty{color:var(--muted);text-align:center;padding:25px 8px}.actions{display:flex;gap:8px;flex-wrap:wrap}.actions button{flex:1}.ingredient{display:grid;grid-template-columns:1.4fr .6fr .8fr;gap:5px}.ingredient input,.ingredient select{min-width:0;padding:9px;border:1px solid var(--line);border-radius:9px;font:inherit}.hide{display:none!important}
+</style></head>
+<body>
+<header><h1>Woche & Einkauf</h1><p>Deine Essensplanung – einfach organisiert.</p></header>
+<nav class="tabs">
+<button class="active" data-tab="plan">Wochenplan</button><button data-tab="rezepte">Meine Gerichte</button><button data-tab="einkauf">Einkaufsliste</button>
+</nav>
+<main>
+<section id="plan" class="panel active">
+<div class="row between"><div><h2>Diese Woche</h2><div class="muted">Wähle deine Gerichte für die Woche.</div></div><button class="btn" id="makeList">Einkaufsliste erstellen</button></div>
+<div id="week"></div>
+</section>
+<section id="rezepte" class="panel">
+<div class="row between"><div><h2>Meine Gerichte</h2><div class="muted">Speichere Rezepte und verwende sie wieder.</div></div><button class="btn primary" id="newRecipe">+ Gericht</button></div>
+<div id="recipeForm" class="card hide">
+<label>Gerichtname</label><input class="field" id="rname" placeholder="z. B. Gemüsecurry">
+<div class="row"><label>Portionen</label><input class="field" id="rportions" type="number" min="1" value="2" style="width:90px"></div>
+<div class="muted">Zutaten – Menge und Einheit optional</div><div id="ingredients"></div>
+<button class="btn" id="addIngredient">+ Zutat hinzufügen</button>
+<div class="actions" style="margin-top:12px"><button class="btn primary" id="saveRecipe">Gericht speichern</button><button class="btn" id="cancelRecipe">Abbrechen</button></div>
+</div><div id="recipesList"></div>
+</section>
+<section id="einkauf" class="panel">
+<div class="row between"><div><h2>Einkaufsliste</h2><div class="muted">Zutaten aus deinen geplanten Gerichten.</div></div><button class="btn" id="clearDone">Erledigte löschen</button></div>
+<input class="field" id="search" placeholder="Artikel suchen …">
+<div class="row"><select class="field" id="storeFilter"><option value="">Alle Geschäfte</option></select><button class="btn" id="addItem">+ Artikel</button></div>
+<div id="shopping"></div>
+</section>
+</main>
+<script>
+const days=['Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag','Sonntag'];
+const cats=['Obst & Gemüse','Milchprodukte','Brot & Backwaren','Fleisch & Fisch','Tiefkühlprodukte','Trockenwaren','Getränke','Drogerie','Sonstiges'];
+const stores=['REWE','ALDI','Lidl','EDEKA','DM','Andere'];
+let data=JSON.parse(localStorage.getItem('we_data')||'null')||{recipes:[],plan:{},items:[]};let editing=null;
+function save(){localStorage.setItem('we_data',JSON.stringify(data))}
+function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-tab],.panel').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.getElementById(b.dataset.tab).classList.add('active');render()});
+function render(){renderWeek();renderRecipes();renderShopping()}
+function renderWeek(){let el=document.getElementById('week');el.innerHTML=days.map((d,i)=>`<div class="card"><div class="row between"><b>${d}</b><select class="field daypick" data-day="${i}" style="width:65%;margin:0"><option value="">Gericht auswählen …</option>${data.recipes.map(r=>`<option value="${r.id}" ${data.plan[i]==r.id?'selected':''}>${esc(r.name)}</option>`).join('')}</select></div></div>`).join('');el.querySelectorAll('select').forEach(s=>s.onchange=()=>{if(s.value)data.plan[s.dataset.day]=s.value;else delete data.plan[s.dataset.day];save()})}
+function renderRecipes(){let el=document.getElementById('recipesList');el.innerHTML=data.recipes.length?data.recipes.map(r=>`<div class="card"><div class="row between"><b class="recipe">${esc(r.name)}</b><span class="tag">${r.portions} Portionen</span></div><p class="muted">${r.ingredients.map(x=>esc(x.name)).join(' · ')}</p><div class="actions"><button class="btn" onclick="editRecipe('${r.id}')">Bearbeiten</button><button class="btn danger" onclick="deleteRecipe('${r.id}')">Löschen</button></div></div>`).join(''):'<div class="empty">Noch keine Gerichte gespeichert. Lege dein erstes Rezept an.</div>'}
+function ingredientRow(v={}){let d=document.createElement('div');d.className='ingredient';d.style.margin='6px 0';d.innerHTML=`<input placeholder="Zutat" class="iname" value="${esc(v.name||'')}"><input placeholder="Menge" class="iqty" value="${esc(v.qty||'')}"><select class="icat">${cats.map(c=>`<option ${v.cat===c?'selected':''}>${c}</option>`).join('')}</select>`;document.getElementById('ingredients').append(d)}
+function openForm(r){editing=r?.id||null;document.getElementById('recipeForm').classList.remove('hide');document.getElementById('rname').value=r?.name||'';document.getElementById('rportions').value=r?.portions||2;document.getElementById('ingredients').innerHTML='';(r?.ingredients||[{name:'',qty:'',cat:'Sonstiges'}]).forEach(ingredientRow);document.getElementById('rname').focus()}
+document.getElementById('newRecipe').onclick=()=>openForm();document.getElementById('addIngredient').onclick=()=>ingredientRow();document.getElementById('cancelRecipe').onclick=()=>document.getElementById('recipeForm').classList.add('hide');
+document.getElementById('saveRecipe').onclick=()=>{let name=document.getElementById('rname').value.trim();if(!name){alert('Bitte gib dem Gericht einen Namen.');return}let ingredients=[...document.querySelectorAll('#ingredients .ingredient')].map(x=>({name:x.querySelector('.iname').value.trim(),qty:x.querySelector('.iqty').value.trim(),cat:x.querySelector('.icat').value})).filter(x=>x.name);let r={id:editing||String(Date.now()),name,portions:Math.max(1,+document.getElementById('rportions').value||2),ingredients};if(editing)data.recipes[data.recipes.findIndex(x=>x.id===editing)]=r;else data.recipes.push(r);save();document.getElementById('recipeForm').classList.add('hide');render()};
+window.editRecipe=id=>openForm(data.recipes.find(x=>x.id===id));window.deleteRecipe=id=>{if(confirm('Gericht wirklich löschen?')){data.recipes=data.recipes.filter(x=>x.id!==id);Object.keys(data.plan).forEach(k=>{if(data.plan[k]===id)delete data.plan[k]});save();render()}};
+document.getElementById('makeList').onclick=()=>{let merged={};Object.values(data.plan).forEach(id=>{let r=data.recipes.find(x=>x.id===id);if(!r)return;r.ingredients.forEach(a=>{let k=a.name.toLocaleLowerCase('de');if(!merged[k])merged[k]={name:a.name,qty:a.qty,cat:a.cat,store:'REWE',done:false};else if(a.qty)merged[k].qty=merged[k].qty?merged[k].qty+' + '+a.qty:a.qty})});data.items=Object.values(merged).map(x=>({...x,id:String(Date.now())+Math.random()}));save();document.querySelector('[data-tab=einkauf]').click()};
+function renderShopping(){let storesel=document.getElementById('storeFilter'),old=storesel.value;storesel.innerHTML='<option value="">Alle Geschäfte</option>'+stores.map(s=>`<option>${s}</option>`).join('');storesel.value=old;let q=document.getElementById('search').value.toLocaleLowerCase('de'),sf=storesel.value;let items=data.items.filter(x=>(!q||x.name.toLocaleLowerCase('de').includes(q))&&(!sf||x.store===sf));let el=document.getElementById('shopping');el.innerHTML=items.length?cats.map(c=>{let group=items.filter(x=>x.cat===c);return group.length?`<div class="day">${c}</div><div class="card">${group.map(x=>`<div class="item ${x.done?'done':''}"><input type="checkbox" ${x.done?'checked':''} onchange="toggleItem('${x.id}')"><span class="name">${esc(x.name)} <span class="muted">${esc(x.qty)}</span></span><select class="small" onchange="changeStore('${x.id}',this.value)">${stores.map(s=>`<option ${x.store===s?'selected':''}>${s}</option>`).join('')}</select><button class="small danger" onclick="removeItem('${x.id}')">×</button></div>`).join('')}</div>`:''}).join(''):'<div class="empty">Deine Einkaufsliste ist noch leer. Plane Gerichte oder füge Artikel hinzu.</div>'}
+document.getElementById('search').oninput=renderShopping;document.getElementById('storeFilter').onchange=renderShopping;
+window.toggleItem=id=>{let x=data.items.find(x=>x.id===id);x.done=!x.done;save();renderShopping()};window.changeStore=(id,v)=>{data.items.find(x=>x.id===id).store=v;save()};window.removeItem=id=>{data.items=data.items.filter(x=>x.id!==id);save();renderShopping()};
+document.getElementById('clearDone').onclick=()=>{data.items=data.items.filter(x=>!x.done);save();renderShopping()};
+document.getElementById('addItem').onclick=()=>{let name=prompt('Welchen Artikel möchtest du hinzufügen?');if(name?.trim()){data.items.push({id:String(Date.now()),name:name.trim(),qty:'',cat:'Sonstiges',store:'REWE',done:false});save();renderShopping()}};
+render();
+</script></body></html>
